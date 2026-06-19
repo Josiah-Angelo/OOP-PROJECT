@@ -1,0 +1,10 @@
+Add-Type -AssemblyName System.Drawing
+$img = [System.Drawing.Image]::FromFile("src\main\resources\com\example\userprototype\icons\leaflogo.png")
+$bitmap = New-Object System.Drawing.Bitmap($img, 256, 256)
+$iconHandle = $bitmap.GetHicon()
+$icon = [System.Drawing.Icon]::FromHandle($iconHandle)
+$fs = [System.IO.File]::Create("leaflogo.ico")
+$icon.Save($fs)
+$fs.Close()
+$bitmap.Dispose()
+$img.Dispose()

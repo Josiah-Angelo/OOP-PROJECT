@@ -1,0 +1,577 @@
+﻿package com.example.userprototype.views;
+
+import com.example.userprototype.MainController;
+import com.example.userprototype.db.DataStore;
+import com.example.userprototype.db.SessionManager;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+
+import java.io.InputStream;
+import java.util.List;
+
+public class ReportsView {
+
+    private MainController mainController;
+    private StackPane view;
+
+    public ReportsView(MainController mainController) {
+        this.mainController = mainController;
+        buildView();
+    }
+
+    public Node getView() {
+        return view;
+    }
+
+    private void buildView() {
+        if (view == null) {
+            view = new StackPane();
+            view.setStyle("-fx-background-color: white; -fx-background-radius: 24px;");
+        } else {
+            view.getChildren().clear();
+        }
+        
+        VBox mainLayout = new VBox(20);
+        mainLayout.setPadding(new Insets(40));
+        
+        HBox topArea = new HBox(40);
+        topArea.setAlignment(Pos.TOP_LEFT);
+        
+        VBox leftSide = new VBox(20);
+        
+        VBox titleBox = new VBox(-8);
+        Label title = new Label("Reports");
+        title.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 50px; -fx-text-fill: #363636;");
+        Label subtitle = new Label("Generate and view system reports.");
+        subtitle.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 18px; -fx-text-fill: #60905c;");
+        titleBox.getChildren().addAll(title, subtitle);
+        
+        HBox recentHeader = new HBox(15);
+        recentHeader.setAlignment(Pos.CENTER_LEFT);
+        
+        Label recentLbl = new Label("Recent Activities");
+        recentLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 24px; -fx-text-fill: #363636;");
+        recentLbl.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        
+        javafx.scene.control.ComboBox<String> timeFilter = new javafx.scene.control.ComboBox<>();
+        timeFilter.getItems().addAll("Today", "This Week", "This Month", "All Time");
+        timeFilter.setValue("Today");
+        timeFilter.setStyle("-fx-background-color: #60905c; -fx-background-radius: 8px; -fx-padding: 2 5; -fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 14px;");
+        timeFilter.setButtonCell(new javafx.scene.control.ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: white; -fx-background-color: transparent;");
+                }
+            }
+        });
+        
+        recentHeader.getChildren().addAll(recentLbl, timeFilter);
+        leftSide.getChildren().addAll(titleBox, recentHeader);
+        
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        
+        javafx.scene.layout.VBox buttonRow = new javafx.scene.layout.VBox(10);
+        buttonRow.setAlignment(Pos.CENTER_RIGHT);
+        
+        HBox topRow = new HBox(10);
+        topRow.setAlignment(Pos.CENTER_RIGHT);
+        topRow.getChildren().addAll(
+            createReportBtn("Bottle Submission Report", "bottle.png"),
+            createReportBtn("Points Summary Report", "reports.png")
+        );
+        
+        HBox bottomRow = new HBox(10);
+        bottomRow.setAlignment(Pos.CENTER_RIGHT);
+        bottomRow.getChildren().addAll(
+            createReportBtn("Rewards Redemption Report", "gift.png"),
+            createReportBtn("Leaderboard Report", "chart.png")
+        );
+        
+        buttonRow.getChildren().addAll(topRow, bottomRow);
+        
+        topArea.getChildren().addAll(leftSide, headerSpacer, buttonRow);
+        
+        // Update main screen table logic (simplified matching the new structure)
+        javafx.scene.layout.VBox tableContainer = new javafx.scene.layout.VBox();
+        tableContainer.setSpacing(10);
+        
+        Runnable loadMainTable = () -> {
+            tableContainer.getChildren().clear();
+            GridPane grid = new GridPane();
+            grid.setHgap(20);
+            grid.setVgap(0);
+            grid.setPadding(new Insets(10, 20, 10, 20));
+            
+            ColumnConstraints c1 = new ColumnConstraints(); c1.setPrefWidth(180); c1.setHgrow(Priority.ALWAYS);
+            ColumnConstraints c2 = new ColumnConstraints(); c2.setPrefWidth(120);
+            ColumnConstraints c3 = new ColumnConstraints(); c3.setPrefWidth(150);
+            ColumnConstraints c4 = new ColumnConstraints(); c4.setPrefWidth(120);
+            ColumnConstraints c5 = new ColumnConstraints(); c5.setPrefWidth(80);
+            ColumnConstraints c6 = new ColumnConstraints(); c6.setPrefWidth(80);
+            grid.getColumnConstraints().addAll(c1, c2, c3, c4, c5, c6);
+            
+            grid.add(createColLabel("Activity", 180), 0, 0);
+            grid.add(createColLabel("Bottle Type", 120), 1, 0);
+            grid.add(createColLabel("Redeemed Item", 150), 2, 0);
+            grid.add(createColLabel("Date", 120), 3, 0);
+            grid.add(createColLabel("Bottles", 80), 4, 0);
+            grid.add(createColLabel("Points", 80), 5, 0);
+            
+            Region headerLine = new Region();
+            headerLine.setStyle("-fx-border-color: transparent transparent #e0e0e0 transparent; -fx-border-width: 0 0 1 0;");
+            grid.add(headerLine, 0, 0, 6, 1);
+            GridPane.setMargin(headerLine, new Insets(25, 0, 0, 0));
+            
+            List<DataStore.Transaction> txs = DataStore.getTransactionsForReport(SessionManager.getCurrentStudentId(), timeFilter.getValue(), "All");
+            int rowIndex = 1;
+            for (DataStore.Transaction t : txs) {
+                String[] parsed = parseActivity(t.activityName);
+                
+                String displayActivity = parsed[0];
+                if ("PENDING".equals(t.status)) {
+                    displayActivity += " (Pending)";
+                }
+                
+                Label aLbl = new Label(displayActivity); aLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-text-fill: #363636;");
+                if ("PENDING".equals(t.status)) {
+                    aLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-text-fill: #e67e22;"); // Orange for pending
+                }
+                Label btLbl = new Label(parsed[1]); btLbl.setStyle("-fx-font-family: 'Poppins'; -fx-text-fill: #363636;");
+                Label riLbl = new Label(parsed[2]); riLbl.setStyle("-fx-font-family: 'Poppins'; -fx-text-fill: #363636;");
+                
+                Label dLbl = new Label(t.date); dLbl.setStyle("-fx-font-family: 'Poppins'; -fx-text-fill: #363636;");
+                try { dLbl.setText(java.time.LocalDateTime.parse(t.date).format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy"))); } catch(Exception ignored) {}
+                
+                Label bLbl = new Label(t.bottles > 0 ? String.valueOf(t.bottles) : "-"); bLbl.setStyle("-fx-font-family: 'Poppins'; -fx-text-fill: #363636;");
+                Label pLbl = new Label((t.points > 0 ? "+" : "") + String.format("%.1f", t.points)); pLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-text-fill: " + (t.points > 0 ? "#91c354" : "#c62828") + ";");
+                
+                grid.add(aLbl, 0, rowIndex);
+                grid.add(btLbl, 1, rowIndex);
+                grid.add(riLbl, 2, rowIndex);
+                grid.add(dLbl, 3, rowIndex);
+                grid.add(bLbl, 4, rowIndex);
+                grid.add(pLbl, 5, rowIndex);
+                
+                Region rowLine = new Region();
+                rowLine.setStyle("-fx-border-color: transparent transparent #f0f0f0 transparent; -fx-border-width: 0 0 1 0;");
+                grid.add(rowLine, 0, rowIndex, 6, 1);
+                GridPane.setMargin(rowLine, new Insets(35, 0, 0, 0));
+                
+                GridPane.setMargin(aLbl, new Insets(10, 0, 10, 0));
+                GridPane.setMargin(btLbl, new Insets(10, 0, 10, 0));
+                GridPane.setMargin(riLbl, new Insets(10, 0, 10, 0));
+                GridPane.setMargin(dLbl, new Insets(10, 0, 10, 0));
+                GridPane.setMargin(bLbl, new Insets(10, 0, 10, 0));
+                GridPane.setMargin(pLbl, new Insets(10, 0, 10, 0));
+                
+                rowIndex++;
+            }
+            tableContainer.getChildren().add(grid);
+        };
+        loadMainTable.run();
+        timeFilter.setOnAction(e -> loadMainTable.run());
+        
+        ScrollPane scroll = new ScrollPane(tableContainer);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+        
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        mainLayout.getChildren().addAll(topArea, scroll);
+        view.getChildren().add(mainLayout);
+    }
+
+    private String[] parseActivity(String raw) {
+        if (raw == null) return new String[]{"Unknown", "-", "-"};
+        if (raw.startsWith("Plastic Bottle")) {
+            String size = raw.replace("Plastic Bottle / ", "").trim();
+            return new String[]{"Plastic Bottle Submission", size, "-"};
+        } else if (raw.startsWith("Redeemed")) {
+            String item = raw.replace("Redeemed - ", "").replace("Redeemed ", "").trim();
+            return new String[]{"Reward Redemption", "-", item};
+        }
+        return new String[]{raw, "-", "-"};
+    }
+
+    private Label createColLabel(String t, double w) {
+        Label l = new Label(t);
+        l.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 14px; -fx-text-fill: #555555;");
+        l.setPrefWidth(w);
+        l.setMinWidth(w);
+        l.setMaxWidth(w);
+        return l;
+    }
+
+    private StackPane createReportBtn(String title, String iconName) {
+        StackPane btn = new StackPane();
+        btn.setStyle("-fx-background-color: #363636; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);");
+        btn.setAlignment(Pos.CENTER_LEFT);
+        btn.setPrefSize(320, 65);
+        btn.setMaxSize(320, 65);
+        btn.setMinWidth(130);
+        btn.setCursor(Cursor.HAND);
+        
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: #91c354; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.7), 30, 0, 0, 0);"));
+        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: #363636; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);"));
+        
+        HBox box = new HBox(12);
+        box.setAlignment(Pos.CENTER_LEFT);
+        box.setPadding(new Insets(0, 20, 0, 20));
+        
+        Node icon = getIcon(iconName, 26);
+        
+        Label lbl = new Label(title);
+        lbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: white;");
+        
+        box.getChildren().addAll(icon, lbl);
+        btn.getChildren().add(box);
+        
+        btn.setOnMouseClicked(e -> showPreview(title, iconName));
+        return btn;
+    }
+
+    private void showPreview(String title, String iconName) {
+        VBox preview = new VBox(20);
+        preview.setPadding(new Insets(40));
+        preview.setStyle("-fx-background-color: white; -fx-background-radius: 24px;");
+        
+        HBox pHeader = new HBox(20);
+        pHeader.setAlignment(Pos.CENTER_LEFT);
+        
+        Label goBack = new Label("<");
+        goBack.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 24px; -fx-text-fill: #363636;");
+        goBack.setCursor(Cursor.HAND);
+        goBack.setOnMouseClicked(e -> buildView());
+        
+        VBox pTitleBox = new VBox(5);
+        Label pTitleLbl = new Label(title);
+        pTitleLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 32px; -fx-text-fill: #363636;");
+        
+        javafx.scene.control.ComboBox<String> timeFilter = new javafx.scene.control.ComboBox<>();
+        timeFilter.getItems().addAll("Today", "This Week", "This Month", "All Time");
+        timeFilter.setValue("All Time");
+        timeFilter.setStyle("-fx-background-color: #60905c; -fx-background-radius: 8px; -fx-padding: 2 5; -fx-text-fill: white; -fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 14px;");
+        
+        timeFilter.setButtonCell(new javafx.scene.control.ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: white; -fx-background-color: transparent;");
+                }
+            }
+        });
+        
+        HBox filtersRow = new HBox(10);
+        filtersRow.setAlignment(Pos.CENTER_LEFT);
+        Label tfLbl = new Label("Select Timeline:");
+        tfLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 14px; -fx-text-fill: #363636;");
+        filtersRow.getChildren().addAll(tfLbl, timeFilter);
+
+        pTitleBox.getChildren().addAll(pTitleLbl, filtersRow);
+        
+        HBox headerLeft = new HBox(15);
+        headerLeft.setAlignment(Pos.TOP_LEFT);
+        headerLeft.getChildren().addAll(goBack, pTitleBox);
+        
+        Region pSpacer = new Region();
+    private Label createColLabel(String t, double w) {
+        Label l = new Label(t);
+        l.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 14px; -fx-text-fill: #555555;");
+        l.setPrefWidth(w);
+        l.setMinWidth(w);
+        l.setMaxWidth(w);
+        return l;
+    }
+
+    private StackPane createReportBtn(String title, String iconName) {
+        StackPane btn = new StackPane();
+        btn.setStyle("-fx-background-color: #363636; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);");
+        btn.setAlignment(Pos.CENTER_LEFT);
+        btn.setPrefSize(320, 65);
+        btn.setMaxSize(320, 65);
+        btn.setMinWidth(130);
+        btn.setCursor(Cursor.HAND);
+        
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: #91c354; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.7), 30, 0, 0, 0);"));
+        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: #363636; -fx-background-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);"));
+        
+        HBox box = new HBox(12);
+        box.setAlignment(Pos.CENTER_LEFT);
+        box.setPadding(new Insets(0, 20, 0, 20));
+        
+        Node icon = getIcon(iconName, 26);
+        
+        Label lbl = new Label(title);
+        lbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: white;");
+        
+        box.getChildren().addAll(icon, lbl);
+        btn.getChildren().add(box);
+        
+        btn.setOnMouseClicked(e -> showPreview(title, iconName));
+        return btn;
+    }
+
+    private void showPreview(String title, String iconName) {
+        VBox preview = new VBox(20);
+        preview.setPadding(new Insets(40));
+        preview.setStyle("-fx-background-color: white; -fx-background-radius: 24px;");
+        
+        HBox pHeader = new HBox(20);
+        pHeader.setAlignment(Pos.CENTER_LEFT);
+        
+        Label goBack = new Label("<");
+        goBack.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 24px; -fx-text-fill: #363636;");
+        goBack.setCursor(Cursor.HAND);
+        goBack.setOnMouseClicked(e -> buildView());
+        
+        VBox pTitleBox = new VBox(5);
+        Label pTitleLbl = new Label(title);
+        pTitleLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 32px; -fx-text-fill: #363636;");
+        
+        javafx.scene.control.ComboBox<String> timeFilter = new javafx.scene.control.ComboBox<>();
+        timeFilter.getItems().addAll("Today", "This Week", "This Month", "All Time");
+        timeFilter.setValue("All Time");
+        timeFilter.setStyle("-fx-background-color: #60905c; -fx-background-radius: 8px; -fx-padding: 2 5; -fx-text-fill: white; -fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 14px;");
+        
+        timeFilter.setButtonCell(new javafx.scene.control.ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: white; -fx-background-color: transparent;");
+                }
+            }
+        });
+        
+        HBox filtersRow = new HBox(10);
+        filtersRow.setAlignment(Pos.CENTER_LEFT);
+        Label tfLbl = new Label("Select Timeline:");
+        tfLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 14px; -fx-text-fill: #363636;");
+        filtersRow.getChildren().addAll(tfLbl, timeFilter);
+
+        pTitleBox.getChildren().addAll(pTitleLbl, filtersRow);
+        
+        HBox headerLeft = new HBox(15);
+        headerLeft.setAlignment(Pos.TOP_LEFT);
+        headerLeft.getChildren().addAll(goBack, pTitleBox);
+        
+        Region pSpacer = new Region();
+        HBox.setHgrow(pSpacer, Priority.ALWAYS);
+        Node icon = getIcon(iconName, 80);
+        pHeader.getChildren().addAll(headerLeft, pSpacer, icon);
+        
+        javafx.scene.layout.VBox tableContainer = new javafx.scene.layout.VBox();
+        tableContainer.setSpacing(10);
+        ScrollPane scroll = new ScrollPane(tableContainer);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        Runnable refreshTable = () -> {
+            tableContainer.getChildren().clear();
+            
+            if ("Bottle Submission Report".equals(title)) {
+                // Columns: USER (Name/ID/Course), Bottles, Date, Status
+                HBox tHeader = buildTableHeader("USER (Name / Student ID / Course)", 260, "Bottles Submitted", 150, "Date", 140, "Status", 110, null, 0);
+                tableContainer.getChildren().add(tHeader);
+
+                List<DataStore.Transaction> txs = DataStore.getTransactionsForReport(SessionManager.getCurrentStudentId(), timeFilter.getValue(), title);
+                for (DataStore.Transaction t : txs) {
+                    DataStore.Student stu = DataStore.getStudent(t.studentId);
+                    String name = stu != null ? stu.name : t.studentId;
+                    String course = stu != null && stu.course != null ? stu.course : "N/A";
+                    String dateStr = t.date;
+                    try { dateStr = java.time.LocalDateTime.parse(t.date).format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")); } catch(Exception ignored) {}
+
+                    HBox row = new HBox(0);
+                    row.setPadding(new Insets(8, 20, 8, 20));
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    row.setStyle("-fx-border-color: transparent transparent #f0f0f0 transparent; -fx-border-width: 0 0 1 0;");
+
+                    VBox userCell = new VBox(1);
+                    userCell.setPrefWidth(260); userCell.setMinWidth(260);
+                    Label nL = new Label(name); nL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label iL = new Label(t.studentId); iL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    Label cL = new Label(course); cL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    userCell.getChildren().addAll(nL, iL, cL);
+
+                    Label bL = new Label(t.bottles > 0 ? String.valueOf(t.bottles) : "-"); bL.setPrefWidth(150); bL.setMinWidth(150); bL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label dL = new Label(dateStr); dL.setPrefWidth(140); dL.setMinWidth(140); dL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 12px; -fx-text-fill: #363636;");
+
+                    Label sL = new Label(t.status);
+                    sL.setPadding(new Insets(2, 8, 2, 8));
+                    String sColor = "ACCEPTED".equalsIgnoreCase(t.status) ? "#9ebf63" : "REJECTED".equalsIgnoreCase(t.status) ? "#B05050" : "#E67E22";
+                    sL.setStyle("-fx-background-color: " + sColor + "; -fx-background-radius: 6; -fx-font-family: 'Poppins'; -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: white;");
+
+                    row.getChildren().addAll(userCell, bL, dL, sL);
+                    tableContainer.getChildren().add(row);
+                }
+
+            } else if ("Points Summary Report".equals(title)) {
+                // Columns: USER (Name/ID/Course), Bottles Submitted, Points Acquired
+                HBox tHeader = buildTableHeader("USER (Name / Student ID / Course)", 260, "Bottles Submitted", 160, "Points Acquired", 150, null, 0, null, 0);
+                tableContainer.getChildren().add(tHeader);
+
+                List<DataStore.Transaction> txs = DataStore.getTransactionsForReport(SessionManager.getCurrentStudentId(), timeFilter.getValue(), title);
+                DataStore.Student stu = DataStore.getStudent(SessionManager.getCurrentStudentId());
+                String name = stu != null ? stu.name : SessionManager.getCurrentStudentId();
+                String sid = SessionManager.getCurrentStudentId();
+                String course = stu != null && stu.course != null ? stu.course : "N/A";
+                int totalBottles = txs.stream().mapToInt(t -> t.bottles).sum();
+                double totalPoints = txs.stream().mapToDouble(t -> t.points).sum();
+
+                if (!txs.isEmpty()) {
+                    HBox row = new HBox(0);
+                    row.setPadding(new Insets(8, 20, 8, 20));
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    row.setStyle("-fx-border-color: transparent transparent #f0f0f0 transparent; -fx-border-width: 0 0 1 0;");
+
+                    VBox userCell = new VBox(1);
+                    userCell.setPrefWidth(260); userCell.setMinWidth(260);
+                    Label nL = new Label(name); nL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label iL = new Label(sid); iL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    Label cL = new Label(course); cL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    userCell.getChildren().addAll(nL, iL, cL);
+
+                    Label bL = new Label(String.valueOf(totalBottles)); bL.setPrefWidth(160); bL.setMinWidth(160); bL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label pL = new Label(String.format("%.1f pts", totalPoints)); pL.setPrefWidth(150); pL.setMinWidth(150); pL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #60915c;");
+
+                    row.getChildren().addAll(userCell, bL, pL);
+                    tableContainer.getChildren().add(row);
+                }
+
+            } else if ("Rewards Redemption Report".equals(title)) {
+                // Columns: USER (Name/ID/Course), Bottles Deducted (red), Points Deducted (red)
+                HBox tHeader = buildTableHeader("USER (Name / Student ID / Course)", 260, "Bottles Deducted", 160, "Points Deducted", 150, null, 0, null, 0);
+                tableContainer.getChildren().add(tHeader);
+
+                List<DataStore.Transaction> txs = DataStore.getTransactionsForReport(SessionManager.getCurrentStudentId(), timeFilter.getValue(), title);
+                for (DataStore.Transaction t : txs) {
+                    DataStore.Student stu = DataStore.getStudent(t.studentId);
+                    String name = stu != null ? stu.name : t.studentId;
+                    String course = stu != null && stu.course != null ? stu.course : "N/A";
+
+                    HBox row = new HBox(0);
+                    row.setPadding(new Insets(8, 20, 8, 20));
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    row.setStyle("-fx-border-color: transparent transparent #f0f0f0 transparent; -fx-border-width: 0 0 1 0;");
+
+                    VBox userCell = new VBox(1);
+                    userCell.setPrefWidth(260); userCell.setMinWidth(260);
+                    Label nL = new Label(name); nL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label iL = new Label(t.studentId); iL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    Label cL = new Label(course); cL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 10px; -fx-text-fill: #777777;");
+                    userCell.getChildren().addAll(nL, iL, cL);
+
+                    Label bL = new Label(t.bottles > 0 ? "-" + t.bottles : "-"); bL.setPrefWidth(160); bL.setMinWidth(160); bL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #B05050;");
+                    Label pL = new Label(t.points != 0 ? String.format("-%.1f", Math.abs(t.points)) : "-"); pL.setPrefWidth(150); pL.setMinWidth(150); pL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #B05050;");
+
+                    row.getChildren().addAll(userCell, bL, pL);
+                    tableContainer.getChildren().add(row);
+                }
+
+            } else if ("Leaderboard Report".equals(title)) {
+                // Columns: Name, Student ID, Course/Section, Total Points (all users)
+                HBox tHeader = buildTableHeader("Name", 180, "Student ID", 120, "Course / Section", 160, "Total Points", 120, null, 0);
+                tableContainer.getChildren().add(tHeader);
+
+                List<DataStore.Student> sts = DataStore.getStudents();
+                sts.sort((a, b) -> Double.compare(DataStore.getStudentPoints(b.id), DataStore.getStudentPoints(a.id)));
+                for (DataStore.Student s : sts) {
+                    HBox row = new HBox(0);
+                    row.setPadding(new Insets(8, 20, 8, 20));
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    row.setStyle("-fx-border-color: transparent transparent #f0f0f0 transparent; -fx-border-width: 0 0 1 0;");
+
+                    Label nL = new Label(s.name); nL.setPrefWidth(180); nL.setMinWidth(180); nL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #363636;");
+                    Label iL = new Label(s.id); iL.setPrefWidth(120); iL.setMinWidth(120); iL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 12px; -fx-text-fill: #777777;");
+                    Label cL = new Label(s.course != null ? s.course : "N/A"); cL.setPrefWidth(160); cL.setMinWidth(160); cL.setStyle("-fx-font-family: 'Poppins'; -fx-font-size: 12px; -fx-text-fill: #777777;");
+                    Label pL = new Label(String.format("%.1f pts", DataStore.getStudentPoints(s.id))); pL.setPrefWidth(120); pL.setMinWidth(120); pL.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #60915c;");
+
+                    row.getChildren().addAll(nL, iL, cL, pL);
+                    tableContainer.getChildren().add(row);
+                }
+            }
+        };
+
+        refreshTable.run();
+        timeFilter.setOnAction(e -> refreshTable.run());
+        
+        HBox btnRow = new HBox();
+        btnRow.setAlignment(Pos.BOTTOM_RIGHT);
+        StackPane genBtn = new StackPane();
+        genBtn.setStyle("-fx-background-color: #60905c; -fx-background-radius: 8px; -fx-padding: 15 30; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);");
+        Label gLbl = new Label("Generate");
+        gLbl.setStyle("-fx-font-family: 'Poppins'; -fx-font-weight: bold; -fx-font-size: 18px; -fx-text-fill: white;");
+        genBtn.getChildren().add(gLbl);
+        genBtn.setCursor(Cursor.HAND);
+        genBtn.setOnMouseEntered(e -> genBtn.setStyle("-fx-background-color: #6da268; -fx-background-radius: 8px; -fx-padding: 15 30; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.7), 30, 0, 0, 0);"));
+        genBtn.setOnMouseExited(e -> genBtn.setStyle("-fx-background-color: #60905c; -fx-background-radius: 8px; -fx-padding: 15 30; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 0);"));
+        
+        genBtn.setOnMouseClicked(e -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Save PDF Report");
+            fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("PDF Files", "*.pdf"));
+            fc.setInitialFileName(title.replace(" ", "_") + "_" + timeFilter.getValue().replace(" ", "_") + ".pdf");
+            java.io.File file = fc.showSaveDialog(view.getScene().getWindow());
+            if (file != null) {
+                try {
+                    List<DataStore.Transaction> txs = null;
+                    List<DataStore.Student> sts = null;
+                    if ("Leaderboard Report".equals(title)) {
+                        sts = DataStore.getStudents();
+                        sts.sort((s1, s2) -> Double.compare(DataStore.getStudentPoints(s2.id), DataStore.getStudentPoints(s1.id)));
+                    } else {
+                        txs = DataStore.getTransactionsForReport(SessionManager.getCurrentStudentId(), timeFilter.getValue(), title);
+                    }
+                    com.example.userprototype.services.PdfGenerator.generateReport(file.getAbsolutePath(), title, timeFilter.getValue(), txs, sts);
+                    com.example.userprototype.components.NotificationToast.show(view, com.example.userprototype.components.NotificationToast.Type.BOTTOM_RIGHT, "Report PDF Generated!", "Your report has been successfully generated and saved.", null);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    com.example.userprototype.components.NotificationToast.show(view, com.example.userprototype.components.NotificationToast.Type.BOTTOM_RIGHT, "Error Generation", "Failed to generate PDF.", null);
+                }
+            }
+        });
+        btnRow.getChildren().add(genBtn);
+        
+        preview.getChildren().addAll(pHeader, scroll, btnRow);
+        
+        view.getChildren().clear();
+        view.getChildren().add(preview);
+    }
+    private Node getIcon(String n, double s) {
+        try {
+            InputStream stream = getClass().getResourceAsStream("/com/example/userprototype/icons/" + n);
+            if (stream == null) throw new IllegalArgumentException();
+            Image img = new Image(stream);
+            ImageView iv = new ImageView(img);
+            iv.setFitWidth(s);
+            iv.setFitHeight(s);
+            iv.setPreserveRatio(true);
+            return iv;
+        } catch (Exception e) {
+            StackPane placeholder = new StackPane();
+            placeholder.setPrefSize(s, s);
+            return placeholder;
+        }
+    }
+}

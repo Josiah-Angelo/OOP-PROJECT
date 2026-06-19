@@ -1,0 +1,759 @@
+================================================================================
+ECOREWARDS - GARBAGE RECYCLING REWARDS SYSTEM (BOTTLE-BASED)
+FULL UI/UX SPECIFICATION FOR AI AGENT
+================================================================================
+Document Purpose: Complete specification for a JavaFX Desktop Application
+Last Updated from Source: AI_Prompt_1_1.pdf
+================================================================================
+
+
+================================================================================
+SECTION 1: PROJECT OVERVIEW
+================================================================================
+
+Project Name       : EcoRewards - Garbage Recycling Rewards System (Bottle-Based)
+Platform           : JavaFX Desktop Application
+IDE                : IntelliJ IDEA + SceneBuilder
+Architecture       : Single-Page Application (SPA) using BorderPane
+Window Constraints : Fixed window size (NON-RESIZABLE)
+Navigation Model   : Center content updates dynamically; sidebar navigation stays fixed
+
+Campus Problem Addressed:
+  Lack of proper tracking and motivation for campus recycling efforts,
+  particularly plastic bottle collection.
+
+Core Features:
+  - Student profile registration
+  - Bottle submission counter (input for number of plastic bottles surrendered)
+  - Points accumulation system (1 bottle = 0.5 points)
+  - Rewards redemption tracking (e.g., 10 points = 1 ballpen)
+
+Java Implementation Stack:
+  - Java API  : Math, String handling, java.util.Random (simulate machine input), java.time
+  - JavaFX    : Charts, forms, tables, JavaFX charts (leaderboard)
+  - JDBC      : Database storage and retrieval of recycling data
+
+Expected Output:
+  A Java desktop application promoting environmental responsibility
+  through organized data tracking.
+
+
+================================================================================
+SECTION 2: DATABASE SCHEMA
+================================================================================
+
+TABLE: students
+  - student_id   (PK)
+  - name
+
+TABLE: transactions
+  - trans_id     (PK)
+  - student_id   (FK -> students)
+  - bottles      (integer)
+  - points       (decimal)
+  - date         (date/datetime)
+
+TABLE: rewards
+  - reward_id    (PK)
+  - name
+  - points_required (decimal)
+
+
+================================================================================
+SECTION 3: GLOBAL STYLING & ASSETS
+================================================================================
+
+--- 3.1 COLOR PALETTE ---
+
+  Name                    | Hex Code  | Usage
+  ------------------------|-----------|--------------------------------------------
+  Primary Dark            | #363636   | Sidebar background, main text
+  Primary Green (Accent)  | #60905c   | Accent color, icons (also written #60915c)
+  Action Green            | #8cc63f   | Buttons, highlights
+  Background Light Gray   | #f4f4f4   | Page/card backgrounds
+  Disabled/Inactive Gray  | #808080   | Inactive icons
+  Disabled Light Gray     | #cccccc   | Disabled buttons
+  Error Red               | red       | Validation error borders and messages
+
+--- 3.2 TYPOGRAPHY ---
+
+  Role            | Font Family      | Weight / Style
+  ----------------|------------------|-----------------------------
+  Main Title 1    | Mochiy Pop One   | Default
+  Main Title 2    | Mansalva         | Default
+  Headers & Body  | Poppins          | Regular, Italic, Bold
+
+--- 3.3 GLOBAL INTERACTIONS & VALIDATION ---
+
+  Hover State:
+    - Button background brightens slightly (e.g., #8cc63f -> lighter green)
+    - Cursor changes to hand pointer
+
+  Disabled State:
+    - Button background -> #cccccc (faded gray)
+    - Text color -> dark gray
+    - Click events disabled
+
+  Error Validation:
+    - Invalid input triggers RED BORDER around the text field
+    - Small red error message displayed BELOW the input box
+    - Examples: entering text instead of numbers, unmatched passwords
+
+
+================================================================================
+SECTION 4: GLOBAL COMPONENTS
+================================================================================
+
+--- 4.1 SIDEBAR NAVIGATION (BorderPane.left) ---
+
+  Background Color : #363636
+
+  States:
+    DEFAULT  : Collapsed. Only white icons visible.
+    HOVER    : Expands smoothly to reveal text labels. Text color = white.
+    ACTIVE   : Active page icon turns green (#60915c). Background creates a white
+               pill/bubble connecting to the main dashboard area.
+               Inactive icons remain white.
+
+  Navigation Items:
+  +-----------------------+------------------------------------------+------------------------------------------+
+  | Page Destination      | Active Icon Asset                        | Inactive Icon Asset                      |
+  +-----------------------+------------------------------------------+------------------------------------------+
+  | Top Logo (non-click)  | App_Logo.jpg                             | App_Logo.jpg                             |
+  | Dashboard             | lightSideBar_Dashboard.jpg               | darkSideBar_Dashboard.jpg                |
+  | Submit Bottles        | lightSideBar_SubmitBottles.jpg           | darkSideBar_SubmitBottles.jpg            |
+  | Rewards               | lightSideBar_Rewards.jpg                 | darkSideBar_Rewards.jpg                  |
+  | Leaderboard           | lightSidebar_Leaderboards.jpg            | darkSidebar_Leaderboards.jpg             |
+  | Reports               | lightSidebar_Report.jpg                  | darkSidebar_Reports.jpg                  |
+  | Profile               | lightSidebar_Profile.jpg                 | darkSidebar_Profile.jpg                  |
+  | Settings              | lightSidebar_Settings.jpg                | darkSidebar_Settings.jpg                 |
+  | Logout                | lightSidebar_Logout.jpg                  | darkSidebar_Logout.jpg                   |
+  +-----------------------+------------------------------------------+------------------------------------------+
+
+  NOTE TO DEVELOPER: All icon assets above should be stored in the project's
+  resources/assets folder and loaded via JavaFX ImageView.
+
+--- 4.2 NOTIFICATION SYSTEM (Toast Popups) ---
+
+  Behavior     : Temporary, floating "toast" alerts. NOT standard dialog boxes.
+  Assets Used  : System_Notification.jpg, Verification_Notification.jpg,
+                 Boy_Icon.jpg, Lady_Icon.jpg
+
+  Styling:
+    - Background    : Light gray, rounded pill shape
+    - Title text    : Dark green, bold
+    - Body text     : Dark charcoal
+
+  Trigger Events & Messages:
+    +---------------------------+------------------------------------------------------------+
+    | Trigger                   | Toast Message                                              |
+    +---------------------------+------------------------------------------------------------+
+    | Bottle submitted          | "Submission Success!"                                      |
+    | Points updated            | "Balance Updated!"                                         |
+    | Reward redeemed           | "Reward Claimed!"                                          |
+    | Double points event       | "Double Points Active!"                                    |
+    | New reward added          | "New Rewards Available!"                                   |
+    +---------------------------+------------------------------------------------------------+
+
+  [IMAGE REFERENCE]
+    File: notification_toast_examples.png
+    Description: Shows 5 toast notification designs:
+      - Top row (large pills): "Double Points Active!" and "New Rewards Available!"
+        with boy character holding bottle on right side of each pill
+      - Bottom row (small compact): "Submission Success!", "Balance Updated!",
+        "Reward Claimed!" - each with small circular avatar on the left
+
+
+================================================================================
+SECTION 5: PAGE-BY-PAGE SPECIFICATIONS (BorderPane.center)
+================================================================================
+
+================================================================================
+PAGE A: MAIN DASHBOARD - SCREEN 1 (Hero/Landing View)
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: dashboard_screen1_hero.png
+    Description: Hero view with dark sidebar (collapsed, icons only), large headline
+    "Recycle Bottles, Earn Rewards!" with photo of green recycling bin with plastic
+    bottles on the right. "Why it Matters?" section with green highlighted badge.
+    Bottom stats bar: 5,280+ Bottles Recycled | 320+ Active Students |
+    12,560+ Points Earned | 180+ Rewards Claimed.
+
+  Content Elements:
+    - Headline     : "Recycle Bottles, Earn Rewards!" (Mochiy Pop One / Mansalva)
+    - Subheading   : "Why it Matters?" with green highlight badge, subtitle "Small Action, Big Impact!"
+    - Body text    : "Together, small actions create lasting change. By caring for nature
+                     and supporting one another, we build a cleaner, greener, and
+                     more united community for the future."
+    - Hero Image   : Photo of green recycling bin with plastic water bottles
+    - Bottom Stats : 4 stat items in a horizontal bar:
+        [Recycle Icon] 5,280+  Bottles Recycled
+        [Person Icon]  320+    Active Students
+        [Trophy Icon]  12,560+ Points Earned
+        [Gift Icon]    180+    Rewards Claimed
+    - Scroll caret (down arrow ∨) below stats to indicate swipe/scroll to next view
+
+
+================================================================================
+PAGE A: MAIN DASHBOARD - SCREEN 2 (Personal Dashboard)
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: dashboard_screen2_personal.png
+    Description: Personal dashboard showing "Hello, Juan!" greeting with leaf icon,
+    large points balance box (175.0 in green), EXCHANGE button with bottle icon,
+    4 stat cards, and SUBMIT button.
+
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+  | UI Element                | Font          | Color/Styling    | Icon Asset                               | Functionality                              |
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+  | Greeting "Hello, Juan!"   | Poppins Bold  | #363636          | LeafDashboard2_Icon.jpg (leaf next to    | Fetches student name from DB based on      |
+  |                           | size 60       |                  | name)                                    | logged-in student ID                       |
+  | Sub-greeting              | Poppins       | gray/muted       | -                                        | "Welcome to your dashboard"                |
+  | Available Points Box      | -             | BG #363636,      | -                                        | Static container with label                |
+  |                           |               | 10px rounded     |                                          | "AVAILABLE POINTS BALANCE:"                |
+  | Points Value "175.0"      | Poppins Bold  | #60905c,         | -                                        | Dynamically fetches points from            |
+  |                           | size 110      | soft drop shadow |                                          | transactions table                         |
+  | EXCHANGE Button           | Poppins Bold  | Text: White,     | 3Bottles_Icon.jpg                        | Click -> routes to Available Rewards page  |
+  |                           | size 24       | BG: #8cc63f      |                                          |                                            |
+  | SUBMIT Button             | Poppins Bold  | Text: White,     | -                                        | Click -> routes to Submit Bottles page     |
+  |                           | size 35       | BG: #8cc63f,     |                                          | Soft drop shadow applied                   |
+  |                           |               | soft shadow      |                                          |                                            |
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+
+  Stat Cards (x4) - displayed in a horizontal row:
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+  | Stat Card                 | Font          | Color/Styling    | Icon Asset                               | Data                                       |
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+  | Total Bottles Submitted   | Poppins Bold  | BG: #f4f4f4,     | 1Bottle_Icon.jpg                         | Shows total; sub-label "+20 from today"    |
+  |                           | size 65       | Text: #363636,   |                                          | Trend arrow: upward ~                      |
+  |                           |               | soft shadow      |                                          |                                            |
+  | Total Reward Earned       | Poppins Bold  | BG: #f4f4f4,     | (reward/star icon)                       | Shows points total; "+47 this month"       |
+  |                           | size 65       | Text: #363636,   |                                          | Trend arrow: upward ~                      |
+  |                           |               | soft shadow      |                                          |                                            |
+  | Current Rank              | Poppins Bold  | BG: #f4f4f4,     | Lead_Icon.jpg (trophy)                   | Shows numeric rank; sub "Top 40%"          |
+  |                           | size 65       | Text: #363636,   |                                          | Trend arrow: upward ~                      |
+  |                           |               | soft shadow      |                                          |                                            |
+  | Redeemed Rewards          | Poppins Bold  | BG: #f4f4f4,     | Gift_Icon.jpg                            | Shows count; sub "This month"              |
+  |                           | size 65       | Text: #363636,   |                                          | Trend arrow: downward ~                    |
+  |                           |               | soft shadow      |                                          |                                            |
+  +---------------------------+---------------+------------------+------------------------------------------+--------------------------------------------+
+
+  NOTE: All stat cards have soft drop shadow on container and include trend arrows
+  (upward or downward) to indicate change direction.
+
+
+================================================================================
+PAGE B: SUBMIT BOTTLES
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: submit_bottles_page.png
+    Description: Two-column layout. Left: Date input, Notes text area, Number of Bottles
+    with +/- buttons, Quick select row (5,10,15,20,25), heading "Submit Bottles /
+    Earn points and redeem amazing rewards!". Right: Info pill "1 bottle = 0.5 points",
+    Current Points pill (showing 300), large "Earned Points:" display with star icon
+    showing "0.0 Points", SUBMIT button.
+
+  +-----------------------------+---------------+------------------+---------------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling    | Icon Asset                | Functionality / Interaction                  |
+  +-----------------------------+---------------+------------------+---------------------------+----------------------------------------------+
+  | Date Input                  | Poppins 14    | Outline: Gray    | Calendar_Icon.jpg         | Date picker widget                           |
+  | Notes Input                 | Poppins 14    | Outline: Gray    | -                         | Optional text area;                          |
+  |                             |               |                  |                           | placeholder: "Any additional information     |
+  |                             |               |                  |                           | about this submission... (e.g., bottle       |
+  |                             |               |                  |                           | type or location)"                           |
+  | Number of Bottles (- / +)   | Poppins Bold  | Buttons: #60905c | -                         | Increments/decrements count. MAX = 100.      |
+  |                             | size 24       |                  |                           | Validates numbers only. Input field center.  |
+  | Quick Select Buttons        | Poppins 16    | BG: White,       | -                         | Options: 5 | 10 | 15 | 20 | 25              |
+  |                             |               | Text: #363636    |                           | Auto-fills bottle count input                |
+  | Info Pill "1 bottle = 0.5"  | Poppins       | BG: #363636,     | -                         | Static informational label at top right      |
+  |                             |               | Text: White      |                           |                                              |
+  | Current Points Pill         | Poppins       | BG: #363636 +    | -                         | Shows logged-in student's current balance    |
+  |                             |               | green value box  |                           | Fetched from DB                              |
+  | Earned Points Display       | Poppins Bold  | Text: #363636    | Star.jpg                  | Auto-calculates: bottles * 0.5              |
+  |                             | size 110      |                  |                           | Updates dynamically as count changes.        |
+  |                             |               |                  |                           | Starts at 0.0 before submit.                 |
+  | SUBMIT Button               | Poppins Bold  | Text: White,     | -                         | Pushes transaction to DB.                    |
+  |                             | size 24       | BG: #8cc63f      |                           | Triggers "Submission Success!" toast.        |
+  |                             |               |                  |                           | Current points balance updates AFTER click.  |
+  +-----------------------------+---------------+------------------+---------------------------+----------------------------------------------+
+
+  NOTE: The note on screen reads: "if add or select # bottles, earned points will update
+  but current point will not until submit button is clicked"
+  NOTE: Max 100 bottles per submission (shown below input field as helper text).
+
+
+================================================================================
+PAGE C: AVAILABLE REWARDS
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: available_rewards_page.png
+    Description: 3-column card grid layout. Header "Available Rewards" with subtitle
+    "Use your points to redeem exciting rewards!". Points balance pill top-right.
+    Search bar + category filter tabs (All, Food, Supplies, Merchandise, Tech).
+    6 reward cards shown: School Supplies (50pts, Redeem), Snack Packs (100pts, Redeem),
+    Eco Tumbler (150pts, Redeem), Gift Certificate (200pts, Redeemed - disabled),
+    School Bag (300pts, Unavailable - gray), Wireless Earbuds (500pts, Unavailable - gray).
+
+  +-----------------------------+---------------+-------------------+--------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Icon Asset         | Functionality / Interaction                  |
+  +-----------------------------+---------------+-------------------+--------------------+----------------------------------------------+
+  | Page Header                 | Poppins Bold  | #363636           | -                  | "Available Rewards"                          |
+  | Subtitle                    | Poppins       | green/muted       | -                  | "Use your points to redeem exciting rewards!"|
+  | Points Available Pill       | Poppins 18    | BG: #363636,      | -                  | Shows current student point balance          |
+  |                             |               | Text: White       |                    | Format: "175.0  points available"            |
+  | Search Bar                  | Poppins 14    | Outline: Gray     | Search_Icon.jpg    | Filters reward cards by string match         |
+  | Category Filter Tabs        | Poppins 14    | BG: White         | -                  | Options: All | Food | Supplies |              |
+  |                             |               |                   |                    | Merchandise | Tech                           |
+  |                             |               |                   |                    | Filters the displayed reward cards           |
+  | Reward Cards                | Poppins 16    | BG: #f4f4f4,      | Dynamic images     | Each card shows:                             |
+  | (title)                     |               | soft shadow       | per reward item    |   - Product image (top)                      |
+  |                             |               |                   |                    |   - Item name (bold)                         |
+  |                             |               |                   |                    |   - Category tag (e.g., "Supplies")          |
+  |                             |               |                   |                    |   - Short description                        |
+  |                             |               |                   |                    |   - Point cost (e.g., "50 pts")              |
+  |                             |               |                   |                    |   - Redeem / Redeemed / Unavailable button   |
+  | Redeem Button (ACTIVE)      | Poppins 14    | BG: #8cc63f,      | -                  | Deducts points. Triggers "Reward Claimed!"   |
+  |                             |               | Text: White       |                    | toast notification.                          |
+  | Redeemed Button (CLAIMED)   | Poppins 14    | BG: #cccccc,      | -                  | Disabled. Shows "Redeemed" text.             |
+  |                             |               | Text: Gray        |                    | Item already claimed by this student.        |
+  | Unavailable Button          | Poppins 14    | BG: #cccccc,      | -                  | Disabled. Shows "Unavailable" text.          |
+  |                             |               | Text: Gray        |                    | Student has insufficient points.             |
+  +-----------------------------+---------------+-------------------+--------------------+----------------------------------------------+
+
+  Default Reward Catalog (from mockup):
+  +-----------------------+--------------+----------+-----------------------------------------------------+
+  | Reward Name           | Category     | Points   | Description                                         |
+  +-----------------------+--------------+----------+-----------------------------------------------------+
+  | School Supplies       | Supplies     | 50 pts   | Notebooks, pens, and other school essentials        |
+  | Snack Packs           | Food         | 100 pts  | Delicious snacks to enjoy anytime                   |
+  | Eco Tumbler           | Merchandise  | 150 pts  | Stylish Tumbler for your daily hydration            |
+  | Gift Certificate      | Supplies     | 200 pts  | Get a gift certificate from our partners            |
+  | School Bag            | Merchandise  | 300 pts  | Durable bag for your daily school needs             |
+  | Wireless Earbuds      | Tech         | 500 pts  | High quality earbuds for your devices               |
+  +-----------------------+--------------+----------+-----------------------------------------------------+
+
+
+================================================================================
+PAGE D: LEADERBOARD
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: leaderboard_page.png
+    Description: Leaderboard with expanded sidebar (text visible). Top podium showing
+    Rank 2 (Marie Santos, 450 bottles) on left, Rank 1 (Juan Dela Cruz, 520 bottles)
+    center/elevated, Rank 3 (Kyle Carlos, 380 bottles) on right. "Your Ranking" dark
+    banner (showing Kyle Carlos, Rank 3, 300 pts, 380 Bottles Recycled). Table below
+    showing ranks 4-7 with avatar, name, bottles, points columns.
+    Time filter dropdown "This Month" in top-right (green).
+
+  +-----------------------------+---------------+-------------------+---------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Icon Asset          | Functionality / Interaction                  |
+  +-----------------------------+---------------+-------------------+---------------------+----------------------------------------------+
+  | Page Header "Leaderboard"   | Poppins Bold  | #363636           | -                   | "Leaderboard"                                |
+  | Subtitle                    | Poppins       | gray/muted        | -                   | "Top recyclers this month."                  |
+  | Time Filter Dropdown        | Poppins 14    | BG: #60905c,      | Downward Arrow icon | Sorts leaderboard by time period             |
+  |                             |               | Text: White       |                     | Options: "This Month", etc.                  |
+  | Top 3 Podium                | Poppins Bold  | BG: #f4f4f4       | User Avatars        | Visually highlights ranks 1, 2, and 3        |
+  |                             |               |                   | (Boy/Lady icons)    | Rank 1 is centered and elevated              |
+  |                             |               |                   |                     | Shows name + bottles recycled count          |
+  | Your Ranking Banner         | Poppins 16    | BG: #363636,      | User Avatar         | Sticky banner showing logged-in user's rank  |
+  |                             |               | Text: White       |                     | Format: Avatar | "Your Ranking" | Rank # |   |
+  |                             |               |                   |                     |         Name | Pts | Bottles Recycled         |
+  | Rank Table (Rank 4+)        | Poppins 14    | Table format      | User Avatars        | Columns: Rank | Avatar | Student Name |          |
+  |                             |               | (alternating rows)|                     |          Bottles Recycled | Points              |
+  +-----------------------------+---------------+-------------------+---------------------+----------------------------------------------+
+
+  Sample Leaderboard Data (from mockup):
+  +------+------------------+------------------+-----------+
+  | Rank | Student Name     | Bottles Recycled | Points    |
+  +------+------------------+------------------+-----------+
+  |  1   | Juan Dela Cruz   | 520              | (260.0)   |
+  |  2   | Marie Santos     | 450              | (225.0)   |
+  |  3   | Kyle Carlos      | 380              | 300 pts   |
+  |  4   | Angela Reyes     | 320              | 160.0 pts |
+  |  5   | Mark Villanueva  | 280              | 140.0 pts |
+  |  6   | Sofia Ramirez    | 250              | 125.0 pts |
+  |  7   | Daniel Garcia    | 210              | 105.0 pts |
+  +------+------------------+------------------+-----------+
+
+
+================================================================================
+PAGE E: REPORTS
+================================================================================
+
+  [IMAGE REFERENCE - MAIN REPORTS PAGE]
+    File: reports_main_page.png
+    Description: Reports page with "Recent Activities" table (alternating rows).
+    Columns: activity name/type, Date, Submitted bottles, Points.
+    Sample rows alternate between "Plastic Bottle / Small" (May 15, 2026, 20 bottles,
+    +10 pts) and "Redeemed - School Supplies / Notebook" (May 13, 2026, -20, -10 pts).
+    Bottom: 4 report generator buttons in a row.
+
+  Recent Activities Table:
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Functionality                                |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | Section Header              | Poppins Bold  | #363636           | "Recent Activities"                          |
+  | Time Filter Dropdown        | Poppins       | green/outlined    | Options: "Today", "This Week", etc.          |
+  | Table                       | Poppins 14    | Alternating rows  | Columns:                                     |
+  |                             |               |                   |   - Activity Name (bold) + subtype (small)   |
+  |                             |               |                   |   - Date                                     |
+  |                             |               |                   |   - Submitted Bottles (+/- value)            |
+  |                             |               |                   |   - Points (+/- value, green=positive,       |
+  |                             |               |                   |     red=negative)                            |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+
+  Report Generator Buttons (x4) - displayed at the bottom of the reports page:
+  +------------------------------+------------------------------+-------------------------------------------+
+  | Button Label                 | Icon Asset                   | Action                                    |
+  +------------------------------+------------------------------+-------------------------------------------+
+  | Bottles Submission Report    | adminreporticon.jpg          | Opens Bottles Submission Report preview   |
+  | Points Summary Report        | (points/clipboard icon)      | Opens Points Summary Report preview       |
+  | Rewards Redemption Report    | (gift icon)                  | Opens Rewards Redemption Report preview   |
+  | Leaderboard Report           | (leaderboard/stars icon)     | Opens Leaderboard Report preview          |
+  +------------------------------+------------------------------+-------------------------------------------+
+
+  Button Styling:
+    - Background : #363636
+    - Text       : White
+    - Font       : Poppins 14
+
+  Generate Button (inside each report preview):
+    - Background : #60905c
+    - Text       : White
+    - Font       : Poppins Bold 16
+    - Action     : Exports data (PDF/CSV logic)
+
+  ---
+
+  [IMAGE REFERENCE - BOTTLES SUBMISSION REPORT PREVIEW]
+    File: bottles_submission_report_preview.png
+    Description: (Not shown in mockup - implied same layout as below reports)
+
+  [IMAGE REFERENCE - POINTS SUMMARY REPORT PREVIEW]
+    File: points_summary_report_preview.png
+    Description: Page titled "Points Summary Report" with icon top-right (clipboard/chart icon
+    in green). Subtitle area notes: "kunwari table to n submission report [preview ito]" and
+    "ilang points yung n accumulate". Generate button bottom-right in #60905c green.
+    Content should display: how many points the student has accumulated over time (table view).
+
+  [IMAGE REFERENCE - REWARDS REDEMPTION REPORT PREVIEW]
+    File: rewards_redemption_report_preview.png
+    Description: Page titled "Rewards Redemption Report" with green gift icon top-right.
+    Content notes: "ilan yung points n nagamit at anong reward ang pinalit" (how many
+    points were used and what reward was exchanged). Generate button bottom-right.
+
+  [IMAGE REFERENCE - LEADERBOARD REPORT PREVIEW]
+    File: leaderboard_report_preview.png
+    Description: Page titled "Leaderboard Report" with green leaderboard/stars icon top-right.
+    Content area is empty (table placeholder). Generate button bottom-right.
+
+
+================================================================================
+PAGE F: PROFILE
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: profile_page.png
+    Description: Profile page with large "Profile" heading. Avatar image on left (male
+    student icon). Name "Juan Dela Cruz" bold, ID "2024 - 00123" below name.
+    Info table with separator lines: Course/Section, Email, Member Since, Total Points.
+    Total Points value shown in green (#60905c). Edit button centered at bottom.
+
+  +-----------------------------+---------------+-------------------+------------------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Icon Asset                   | Functionality                                |
+  +-----------------------------+---------------+-------------------+------------------------------+----------------------------------------------+
+  | Page Header "Profile"       | Poppins Bold  | #363636           | -                            | Static label                                 |
+  | User Avatar                 | -             | -                 | adminmangestudICON.jpg       | Static display; male or female avatar        |
+  |                             |               |                   | (or Boy_Icon / Lady_Icon)    |                                              |
+  | User Name                   | Poppins Bold  | #363636           | -                            | Fetched from DB; size 30                     |
+  | Student ID                  | Poppins       | gray/muted        | -                            | Format: "ID: YYYY - NNNNN"                   |
+  | Info Table                  | Poppins 16    | Separator lines   | -                            | Rows:                                        |
+  |                             |               | between rows      |                              |   Course / Section : e.g., "BSIT 3-2"       |
+  |                             |               |                   |                              |   Email            : e.g., "juan@school.ph"  |
+  |                             |               |                   |                              |   Member Since     : e.g., "May 10, 2025"    |
+  |                             |               |                   |                              |   Total Points     : e.g., "175.0" (green)   |
+  | Edit Button                 | Poppins 16    | BG: #60905c,      | Pencil_Icon.jpg              | Enables editing of specific profile fields   |
+  |                             |               | Text: White       |                              |                                              |
+  +-----------------------------+---------------+-------------------+------------------------------+----------------------------------------------+
+
+
+================================================================================
+PAGE G: SETTINGS
+================================================================================
+
+  Layout: Two-panel inside BorderPane.center
+    Left Panel  : Settings navigation menu (Security, Notifications, Appearance, Privacy)
+    Right Panel : Content area that changes based on selected settings category
+
+  Active Nav Item Styling : BG: #dcedc8 (light green)
+  Inactive Nav Item       : default white/transparent background
+
+  --- G.1 SECURITY ---
+
+  [IMAGE REFERENCE]
+    File: settings_security_page.png
+    Description: Settings page, Security tab active (highlighted). Right panel titled
+    "Security" in green, subtitle "Manage your password and account security."
+    "Change Password" section with subtitle. Three labeled input fields:
+    Current Password, New Password, Confirm New Password (all with gray outline,
+    placeholder text visible). "Update Password" button bottom-right in green.
+
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Functionality                                |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | Section Title "Security"    | Poppins Bold  | #60905c (green)   | Static label                                 |
+  | Subtitle                    | Poppins       | gray/muted        | "Manage your password and account security." |
+  | "Change Password" heading   | Poppins Bold  | #60905c           | Sub-section label                            |
+  | Sub-subtitle                | Poppins       | gray              | "Update your password regularly."            |
+  | Current Password field      | Poppins 14    | Outline: Gray     | Password input; validates against DB         |
+  | New Password field          | Poppins 14    | Outline: Gray     | New password input                           |
+  | Confirm New Password field  | Poppins 14    | Outline: Gray     | Must match New Password field                |
+  | Update Password Button      | Poppins Bold  | BG: #60905c,      | Validates: current pw correct, new pw        |
+  |                             |               | Text: White       | matches confirm. Red border on error.        |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+
+  Error behavior: Red border on mismatched or incorrect fields + small red message below.
+
+  Nav Icon Asset : Settings_Security.jpg (lock icon)
+
+  --- G.2 NOTIFICATIONS ---
+
+  [IMAGE REFERENCE]
+    File: settings_notifications_page.png
+    Description: Notifications tab active. Right panel titled "Notifications" in green.
+    4 notification toggle rows, each with icon, bold title (green), description, and
+    toggle switch on right. Toggles for Bottle Submission (ON), Points & Rewards (ON),
+    Rewards & Redeemed (ON), Announcements (OFF - gray toggle). Below: "Notification
+    Schedule" section with "Quiet Hours" setting showing "10:00 PM - 7:00 AM" dropdown.
+    "Save Changes" button bottom-center in green.
+
+  Notification Toggles:
+  +-------------------------------+---------------------+--------------------------------------------+----------+
+  | Title                         | Icon                | Description                                | Default  |
+  +-------------------------------+---------------------+--------------------------------------------+----------+
+  | Bottle Submission             | Bell icon           | Get notified when your bottle are received | ON       |
+  | Points & Rewards              | Star icon           | Get notified when you earn points or       | ON       |
+  |                               |                     | redeem awards                              |          |
+  | Rewards & Redeemed            | Gift icon           | Get notified about rewards and redemptions | ON       |
+  | Announcements                 | Megaphone icon      | Get important updates and announcements    | OFF      |
+  +-------------------------------+---------------------+--------------------------------------------+----------+
+
+  Toggle Styling:
+    Active (ON)  : Green track
+    Inactive (OFF): Gray track
+
+  Notification Schedule:
+    Label         : "Quiet Hours"
+    Description   : "Post non-urgent notifications during these hours."
+    Default value : "10:00 PM - 7:00 AM" (dropdown)
+
+  Nav Icon Asset : (bell/notification icon)
+
+  --- G.3 APPEARANCE ---
+
+  [IMAGE REFERENCE]
+    File: settings_appearance_page.png
+    Description: Appearance tab active. Right panel titled "Appearance" in green.
+    "Theme" section with 3 selectable option cards: Light (sun icon, currently selected
+    with green checkmark border), Dark (moon icon), System (monitor icon). Below:
+    "Font Size" section with dropdown set to "Medium". "Save Changes" button bottom-center.
+
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Functionality                                |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | Theme Selector              | Poppins 14    | Border on         | 3 options with icons:                        |
+  |                             |               | selected card     |   Light  : Lightmode_Icon.jpg (sun icon)     |
+  |                             |               |                   |   Dark   : (moon icon)                       |
+  |                             |               |                   |   System : (monitor/desktop icon)            |
+  |                             |               |                   | Selected card has green border + checkmark   |
+  |                             |               |                   | Dark mode triggers CSS inversion globally    |
+  | Font Size Dropdown          | Poppins 14    | Gray outline      | Options: Small / Medium / Large              |
+  |                             |               |                   | Default: Medium                              |
+  | Save Changes Button         | Poppins Bold  | BG: #60905c,      | Saves theme + font size preferences          |
+  |                             |               | Text: White       |                                              |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+
+  Nav Icon Asset : (appearance/paint wheel icon)
+
+  --- G.4 PRIVACY ---
+
+  [IMAGE REFERENCE]
+    File: settings_privacy_page.png
+    Description: Privacy tab active. Right panel titled "Privacy" in green.
+    "Data Sharing" subsection. 2 toggle rows inside a bordered container:
+    "Allow analytics" (ON, green toggle) and "Personalized recommendations"
+    (ON, green toggle). "Save Changes" button bottom-center.
+
+  +-------------------------------+--------------------------------------------+----------+
+  | Toggle Title                  | Description                                | Default  |
+  +-------------------------------+--------------------------------------------+----------+
+  | Allow analytics               | Help us improve EcoRewards.               | ON       |
+  | Personalized recommendations  | Get reward suggestions based on activity. | ON       |
+  +-------------------------------+--------------------------------------------+----------+
+
+  Nav Icon Asset : (lock/privacy icon)
+
+
+================================================================================
+PAGE H: LOGOUT
+================================================================================
+
+  [IMAGE REFERENCE]
+    File: logout_confirmation_popup.png
+    Description: Modal overlay on top of Settings > Privacy page (background is dimmed/grayed).
+    Centered white popup card with: green circular question mark icon at top, bold text
+    "Confirm Logout?", body text "Are you sure you want to log out of your account?",
+    two buttons: "Cancel" (white/outlined) and "Yes, Logout" (green fill).
+
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | UI Element                  | Font          | Color/Styling     | Functionality                                |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+  | Overlay                     | -             | Semi-transparent  | Dims entire background when popup is open    |
+  |                             |               | dark gray overlay |                                              |
+  | Popup Card                  | -             | BG: White,        | Centered on screen                           |
+  |                             |               | rounded corners   |                                              |
+  | Question Mark Icon          | -             | Green circle      | Logout.jpg                                   |
+  | Title "Confirm Logout?"     | Poppins Bold  | #363636, size 20  | Static label                                 |
+  | Body Text                   | Poppins       | gray/muted        | "Are you sure you want to log out of         |
+  |                             |               |                   |  your account?"                              |
+  | Cancel Button               | Poppins Bold  | BG: White,        | Closes popup. Returns to current page.       |
+  |                             |               | Border: gray,     |                                              |
+  |                             |               | Text: #363636     |                                              |
+  | Yes, Logout Button          | Poppins Bold  | BG: #8cc63f,      | Confirms logout. Returns to Login Page.      |
+  |                             |               | Text: White       |                                              |
+  +-----------------------------+---------------+-------------------+----------------------------------------------+
+
+  Trigger: Clicking the Logout icon in the sidebar navigation.
+
+
+================================================================================
+SECTION 6: IMAGE ASSETS MASTER LIST
+================================================================================
+
+  The following image files should be placed in the project's resources/assets folder.
+  File names are EXACT as referenced throughout this specification.
+
+  --- SIDEBAR NAVIGATION ICONS ---
+  App_Logo.jpg                     - App logo displayed at top of sidebar (non-clickable)
+  lightSideBar_Dashboard.jpg       - Dashboard icon, ACTIVE state (green version)
+  darkSideBar_Dashboard.jpg        - Dashboard icon, INACTIVE state (white version)
+  lightSideBar_SubmitBottles.jpg   - Submit Bottles icon, ACTIVE state
+  darkSideBar_SubmitBottles.jpg    - Submit Bottles icon, INACTIVE state
+  lightSideBar_Rewards.jpg         - Rewards icon, ACTIVE state
+  darkSideBar_Rewards.jpg          - Rewards icon, INACTIVE state
+  lightSidebar_Leaderboards.jpg    - Leaderboard icon, ACTIVE state
+  darkSidebar_Leaderboards.jpg     - Leaderboard icon, INACTIVE state
+  lightSidebar_Report.jpg          - Reports icon, ACTIVE state
+  darkSidebar_Reports.jpg          - Reports icon, INACTIVE state
+  lightSidebar_Profile.jpg         - Profile icon, ACTIVE state
+  darkSidebar_Profile.jpg          - Profile icon, INACTIVE state
+  lightSidebar_Settings.jpg        - Settings icon, ACTIVE state
+  darkSidebar_Settings.jpg         - Settings icon, INACTIVE state
+  lightSidebar_Logout.jpg          - Logout icon, ACTIVE state
+  darkSidebar_Logout.jpg           - Logout icon, INACTIVE state
+
+  --- NOTIFICATION / TOAST ASSETS ---
+  System_Notification.jpg          - Generic system notification icon/mascot
+  Verification_Notification.jpg    - Verification notification icon/mascot
+  Boy_Icon.jpg                     - Male student avatar (used in toast and leaderboard)
+  Lady_Icon.jpg                    - Female student avatar (used in toast and leaderboard)
+
+  --- DASHBOARD ASSETS ---
+  LeafDashboard2_Icon.jpg          - Green leaf icon displayed next to greeting name
+  3Bottles_Icon.jpg                - Three bottle icon used on EXCHANGE button
+  1Bottle_Icon.jpg                 - Single bottle icon for stat card
+  Gift_Icon.jpg                    - Gift box icon for Redeemed Rewards stat card
+  Lead_Icon.jpg                    - Trophy/leaderboard icon for Current Rank stat card
+
+  --- SUBMIT BOTTLES ASSETS ---
+  Calendar_Icon.jpg                - Calendar icon for date input field
+  Star.jpg                         - Gold star icon displayed next to Earned Points value
+
+  --- REWARDS ASSETS ---
+  Search_Icon.jpg                  - Magnifying glass icon for search bar
+  [Dynamic reward images]          - Each reward item should have its own image asset
+                                     (e.g., school_supplies.jpg, snack_packs.jpg,
+                                      eco_tumbler.jpg, gift_certificate.jpg,
+                                      school_bag.jpg, wireless_earbuds.jpg)
+
+  --- PROFILE ASSETS ---
+  adminmangestudICON.jpg           - Generic student/user avatar for profile page
+
+  --- REPORTS ASSETS ---
+  adminreporticon.jpg              - Icon for Bottles Submission Report button
+  [Points report icon]             - Icon for Points Summary Report button (clipboard/chart)
+  [Rewards report icon]            - Icon for Rewards Redemption Report button (gift)
+  [Leaderboard report icon]        - Icon for Leaderboard Report button (podium/stars)
+
+  --- SETTINGS ASSETS ---
+  Settings_Security.jpg            - Lock icon for Security settings nav item
+  Lightmode_Icon.jpg               - Sun icon for Light theme selector card
+  [Darkmode icon]                  - Moon icon for Dark theme selector card
+  [System icon]                    - Monitor icon for System theme selector card
+  Pencil_Icon.jpg                  - Pencil/edit icon for Profile Edit button
+  Logout.jpg                       - Question mark in green circle for logout confirmation popup
+
+
+================================================================================
+SECTION 7: BUSINESS LOGIC SUMMARY
+================================================================================
+
+  Point Calculation  : 1 bottle = 0.5 points
+  Max per submission : 100 bottles (50 points per transaction)
+  Points are cumulative across all transactions for a student.
+
+  Redeem Logic:
+    - Check if student's current point balance >= reward's points_required
+    - If YES  : Allow redeem, deduct points, mark reward as redeemed for that student
+    - If NO   : Button shows "Unavailable" in gray/disabled state
+    - If already redeemed by this student: Button shows "Redeemed" in gray/disabled state
+
+  Leaderboard Ranking:
+    - Rank by total bottles submitted (or total points) per student
+    - Filterable by time period (This Month, All Time, etc.)
+
+  Reports:
+    - Bottles Submission Report : Student's submission history (date, bottles, points earned)
+    - Points Summary Report     : Cumulative points over time
+    - Rewards Redemption Report : History of rewards claimed (points used, reward name)
+    - Leaderboard Report        : Full ranked list of students
+
+
+================================================================================
+SECTION 8: UI MOCKUP SCREENSHOT REFERENCE LIST
+================================================================================
+
+  The following screenshots are referenced from the original PDF (AI_Prompt_1_1.pdf).
+  Use these filenames when saving/exporting the mockup images for developer handoff:
+
+  +------------------------------------------+-------------------------------------------------------+
+  | Suggested Filename                        | Page / Screen Shown                                   |
+  +------------------------------------------+-------------------------------------------------------+
+  | dashboard_screen1_hero.png               | Main Dashboard - Hero/Landing View (Screen 1)         |
+  | dashboard_screen2_personal.png           | Main Dashboard - Personal View with Points (Screen 2) |
+  | submit_bottles_page.png                  | Submit Bottles page                                   |
+  | available_rewards_page.png               | Available Rewards page                                |
+  | leaderboard_page.png                     | Leaderboard page (expanded sidebar visible)           |
+  | reports_main_page.png                    | Reports main page with Recent Activities table        |
+  | points_summary_report_preview.png        | Points Summary Report preview                         |
+  | rewards_redemption_report_preview.png    | Rewards Redemption Report preview                     |
+  | leaderboard_report_preview.png           | Leaderboard Report preview                            |
+  | profile_page.png                         | Profile page                                          |
+  | settings_security_page.png               | Settings - Security tab                               |
+  | settings_notifications_page.png          | Settings - Notifications tab                          |
+  | settings_appearance_page.png             | Settings - Appearance tab                             |
+  | settings_privacy_page.png                | Settings - Privacy tab                                |
+  | logout_confirmation_popup.png            | Logout confirmation modal popup                       |
+  | notification_toast_examples.png          | Toast notification designs (all types)                |
+  +------------------------------------------+-------------------------------------------------------+
+
+
+================================================================================
+END OF SPECIFICATION
+EcoRewards - Garbage Recycling Rewards System
+================================================================================
